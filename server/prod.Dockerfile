@@ -13,12 +13,11 @@ RUN sed -i \
         -e 's|^# deb http://snapshot.debian.org|deb http://snapshot.debian.org|' \
         /etc/apt/sources.list \
     && echo 'Acquire::Check-Valid-Until "false";' > /etc/apt/apt.conf.d/99no-check-valid-until
+# Only libpq headers are needed to build; take them from the pinned snapshot.
+# apt.postgresql.org dropped bullseye (its Release file now 404s), and the
+# runtime stage installs its own postgresql-client.
 RUN apt-get update -y \
-    && apt-get install -y wget gnupg lsb-release \
-    && echo "deb http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
-    && wget --quiet -O - https://www.postgresql.org/media/keys/ACCC4CF8.asc | apt-key add - \
-    && apt-get update \
-    && apt-get install -y postgresql-client-15 libpq-dev
+    && apt-get install -y libpq-dev
 RUN mkdir /opt/build
 COPY galgagame.cabal stack.yaml /opt/build/
 RUN cd /opt/build && stack install --only-dependencies --system-ghc
