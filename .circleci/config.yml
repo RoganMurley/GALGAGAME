@@ -1,4 +1,4 @@
-version: 2
+version: 2.1
 jobs:
   build:
     machine:
@@ -67,3 +67,8 @@ jobs:
           paths:
             - "~/.elm"
             - "./client/elm-stuff"
+
+workflows:
+  build-and-deploy:
+    jobs:
+      - build
