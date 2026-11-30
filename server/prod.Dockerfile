@@ -13,11 +13,20 @@ RUN sed -i \
         -e 's|^# deb http://snapshot.debian.org|deb http://snapshot.debian.org|' \
         /etc/apt/sources.list \
     && echo 'Acquire::Check-Valid-Until "false";' > /etc/apt/apt.conf.d/99no-check-valid-until
-# Only libpq headers are needed to build; take them from the pinned snapshot.
-# apt.postgresql.org dropped bullseye (its Release file now 404s), and the
-# runtime stage installs its own postgresql-client.
+# postgresql-libpq needs libpq >= 14.12; bullseye only has 13. apt.postgresql.org
+# dropped bullseye (Release now 404s), so use the official PGDG archive. The
+# archive keeps every version (including betas), so pin libpq to match the
+# runtime stage's ubuntu:22.04 libpq5 (14.24); headers newer than the runtime
+# library could reference symbols it lacks.
+ARG LIBPQ_VERSION=14.24-1.pgdg11+2
 RUN apt-get update -y \
-    && apt-get install -y libpq-dev
+    && apt-get install -y wget gnupg ca-certificates \
+    && wget --quiet -O - https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+       | gpg --dearmor -o /usr/share/keyrings/pgdg.gpg \
+    && echo "deb [signed-by=/usr/share/keyrings/pgdg.gpg] https://apt-archive.postgresql.org/pub/repos/apt bullseye-pgdg-archive main" \
+       > /etc/apt/sources.list.d/pgdg.list \
+    && apt-get update \
+    && apt-get install -y libpq-dev=${LIBPQ_VERSION} libpq5=${LIBPQ_VERSION} pkg-config
 RUN mkdir /opt/build
 COPY galgagame.cabal stack.yaml /opt/build/
 RUN cd /opt/build && stack install --only-dependencies --system-ghc
