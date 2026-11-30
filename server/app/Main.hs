@@ -84,7 +84,10 @@ main = do
         postgresDatabase <- lookupEnv "POSTGRES_DATABASE"
         let postgresVars = (postgresHost, postgresPort, postgresUser, postgresPassword, postgresDatabase)
 
-        apiKey <- cs . fromMaybe "fake-api-key" <$> lookupEnv "GALGA_API_KEY"
+        -- An unset key must not fall back to a guessable constant: anyone
+        -- presenting it would become ServiceUser (a superuser). A random key
+        -- keeps local dev working while making the service login unusable.
+        apiKey <- maybe (GUID.genText) (return . cs) =<< lookupEnv "GALGA_API_KEY"
 
         datadogKey <- lookupEnv "DD_API_KEY"
         datadogAppKey <- lookupEnv "DD_APP_KEY"
@@ -120,8 +123,16 @@ main = do
 waiApp :: TVar Server.State -> ConnectInfoConfig -> Application -> Application
 waiApp state connectInfoConfig =
   websocketsOr
-    WS.defaultConnectionOptions
+    wsOptions
     (wsApp state connectInfoConfig)
+  where
+    -- Bound frame and message sizes so a single client can't buffer an
+    -- arbitrarily large message into server memory. Game messages are tiny.
+    wsOptions =
+      WS.defaultConnectionOptions
+        { WS.connectionFramePayloadSizeLimit = WS.SizeLimit 65536,
+          WS.connectionMessageDataSizeLimit = WS.SizeLimit 65536
+        }
 
 wsApp :: TVar Server.State -> ConnectInfoConfig -> WS.ServerApp
 wsApp state connectInfoConfig pending = do
@@ -285,10 +296,16 @@ beginPlay state client roomVar = do
 
 beginSpec :: TVar Server.State -> Client -> TVar Room -> App ()
 beginSpec state client roomVar = do
-  Log.info $ printf "<%s>: Begin spectating" (show $ Client.name client)
-  finally
-    (spectate client roomVar)
-    (disconnect client roomVar state)
+  room <- liftIO $ readTVarIO roomVar
+  -- Spectators see Player A's hand, so a player spectating their own game
+  -- from a second connection could see their opponent's hand.
+  if Room.isPlayerUser (Client.user client) room
+    then connectionFail client $ printf "<%s>: Cannot spectate a game you are playing in" (Client.name client)
+    else do
+      Log.info $ printf "<%s>: Begin spectating" (show $ Client.name client)
+      finally
+        (spectate client roomVar)
+        (disconnect client roomVar state)
 
 beginComputer :: Text -> TVar Server.State -> Client -> TVar Room -> App Bool
 beginComputer cpuName state client roomVar = do

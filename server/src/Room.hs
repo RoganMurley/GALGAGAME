@@ -68,6 +68,14 @@ getPlayerClient :: WhichPlayer -> Room -> Maybe Client
 getPlayerClient PlayerA = clientFromPlayer . room_pa
 getPlayerClient PlayerB = clientFromPlayer . room_pb
 
+-- | Whether this user occupies either seat, connected or not.
+isPlayerUser :: User -> Room -> Bool
+isPlayerUser user room = any matches [room_pa room, room_pb room]
+  where
+    matches (ConnectedPlayer c) = Client.user c == user
+    matches (DisconnectedPlayer u) = u == user
+    matches NoPlayer = False
+
 getSpecs :: Room -> [Client]
 getSpecs = room_specs
 

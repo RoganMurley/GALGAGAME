@@ -17,7 +17,7 @@ services:
     labels:
       com.datadoghq.ad.logs: '[{"source": "game", "service": "game"}]'
   datadog:
-    image: "datadog/agent:latest"
+    image: "datadog/agent:7"
     env_file: "prod.env"
     links:
       - game

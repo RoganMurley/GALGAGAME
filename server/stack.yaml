@@ -1,4 +1,4 @@
-resolver: lts-23.17
+resolver: lts-23.28
 system-ghc: true
 
 packages:
@@ -8,6 +8,17 @@ extra-deps:
   - guid-0.1.0
   - datadog-0.3.0.0
   - buffer-builder-0.2.4.9
+  # Security pins: the LTS ships versions affected by these advisories.
+  # Drop each pin once the resolver ships the fixed version or newer.
+  - warp-3.4.22         # HSEC-2026-0013 request smuggling (fixed 3.4.17)
+  - http2-5.4.14        # HSEC-2026-0015 CONNECT validation (fixed 5.4.14)
+  - scientific-0.3.10.0 # HSEC-2026-0011/0012 JSON number DoS (fixed 0.3.10.0)
+  # Required by the warp/http2 pins above.
+  - http-semantics-0.4.2
+  - network-3.2.16.0
+  - recv-0.1.3
+  - time-manager-0.5.2
+  - wai-3.2.5
 
 flags: {}
 
